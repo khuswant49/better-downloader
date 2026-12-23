@@ -1,0 +1,81 @@
+[package]
+name = "better-downloader"
+version = "0.1.0"
+description = "Better Downloader: downloads archives and extracts them at the same time"
+edition = "2021"
+rust-version = "1.93"
+license = "MIT"
+
+[lib]
+name = "bmd_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+tokio-util = "0.7"
+futures = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json", "socks", "http2"] }
+chromiumoxide = { version = "0.9", default-features = false }
+url = "2"
+percent-encoding = "2"
+regex = "1"
+once_cell = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+dirs = "5"
+window-vibrancy = "0.8"
+log = "0.4"
+trash = "5"
+tauri-plugin-notification = "2"
+
+# Extraction. HatchZip's engine reads tar streams and frees disk space behind
+# the reader; the decoders below are the ones it already builds on.
+hatchzip-core = { path = "../vendor/hatchzip/crates/core" }
+unrar-ng-sys = "=0.7.7"
+sevenz-rust2 = { version = "=0.28.0", default-features = false, features = ["aes256", "bzip2", "brotli", "deflate", "lz4", "ppmd", "zstd"] }
+zip = "9"
+zstd = "0.14.3"
+flate2 = { version = "1.1.11", default-features = false, features = ["zlib-rs"] }
+bzip2 = "0.6.1"
+lzma-rust2 = { version = "=0.26.0", default-features = false, features = ["std", "optimization", "xz"] }
+anyhow = "1"
+crc32fast = "1"
+
+[dev-dependencies]
+tempfile = "3"
+tar = "0.4"
+sevenz-rust2 = { version = "=0.28.0", default-features = false, features = ["compress"] }
+lzma-rust2 = { version = "=0.26.0", default-features = false, features = ["encoder"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl", "Win32_Security_Cryptography"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "unwind"
+strip = true
+
+# Decompression in an unoptimised build is painfully slow.
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+# HatchZip's patched copies (see vendor/hatchzip/VENDORED.md). UnRAR also
+# carries this project's hook that waits for bytes still being downloaded.
+[patch.crates-io]
+unrar-ng-sys = { path = "../vendor/hatchzip/vendor/unrar-ng-sys" }
+lzma-rust2 = { path = "../vendor/hatchzip/vendor/lzma-rust2" }
+ruzstd = { path = "../vendor/hatchzip/vendor/ruzstd" }
+tar = { path = "../vendor/hatchzip/vendor/tar" }

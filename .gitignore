@@ -1,0 +1,7 @@
+target/
+src-tauri/gen/
+dist/
+# Downloads and test files of my own
+/test/
+/test-parts/
+.claude/
