@@ -387,6 +387,10 @@ fn cut(name: &str, data: Vec<u8>, size: usize) -> Vec<(String, Vec<u8>)> {
 
 /// The window, and what the connections may have claimed on top of it.
 const PEAK: u64 = (16 + 12) << 20;
+/// The same for volumes of this size: three arrive at once, and one more waits.
+fn peak_of(volume: usize) -> u64 {
+    PEAK.max((4 * (volume as u64).div_ceil(CHUNK) + 12) * CHUNK)
+}
 
 // ── formats, with the archive larger than the window ────────────────────────
 
@@ -420,7 +424,7 @@ fn zip_holds_only_a_window() {
     assert!(peak <= PEAK, "{peak}");
     // Cut in pieces, the index is in the last one.
     let peak = proves(Run::new(cut("a.zip", z, 9 * MB + 5), Opts::default()), &f);
-    assert!(peak <= PEAK, "{peak}");
+    assert!(peak <= peak_of(9 * MB + 5), "{peak}");
 }
 
 #[test]
@@ -434,7 +438,7 @@ fn sevenz_holds_only_a_window() {
                 let peak = proves(Run::one("a.7z", z.clone(), Opts::default()), f);
                 assert!(peak <= PEAK, "solid {solid}: {peak}");
                 let peak = proves(Run::new(cut("a.7z", z, 7 * MB + 1), Opts::default()), f);
-                assert!(peak <= PEAK, "solid {solid}, cut: {peak}");
+                assert!(peak <= peak_of(7 * MB + 1), "solid {solid}, cut: {peak}");
             });
         }
     });
@@ -449,7 +453,7 @@ fn rar_volumes_hold_only_a_window() {
     let set = vols(9 * MB + 3);
     assert!(set.len() > 7);
     let peak = proves(Run::new(set, Opts::default()), &f);
-    assert!(peak <= PEAK, "{peak}");
+    assert!(peak <= peak_of(9 * MB + 3), "{peak}");
     let one = vec![("Game.rar".to_string(), rar_stored(&f, usize::MAX).remove(0))];
     let peak = proves(Run::new(one, Opts::default()), &f);
     assert!(peak <= PEAK, "{peak}");
@@ -830,6 +834,37 @@ fn used_volumes_are_deleted_and_the_next_made_ready() {
     assert!(fewest <= 1);
     assert!((8 << 20..40 << 20).contains(&most), "{most}");
     assert!(ready >= 2, "{ready}");
+}
+
+/// Parts larger than the buffer: as many download at once as were asked for,
+/// not just the one being extracted.
+#[test]
+fn large_volumes_download_side_by_side() {
+    let f = big_tree(140);
+    let vols: Vec<_> = rar_stored(&f, 20 * MB).into_iter().enumerate().map(|(i, d)| (format!("g.part{}.rar", i + 1), d)).collect();
+    let n = vols.len();
+    let mut r = Run::new(vols, Opts { rate: Some(3 * MB / 2), ..Default::default() });
+    let (tx, rx) = std::sync::mpsc::channel();
+    let d = r.go_with(move |feed, _| {
+        let mut seen = Vec::new();
+        while feed.stopped().is_none() {
+            let p: Vec<Phase> = (0..n).map(|v| feed.phase(v)).collect();
+            // While there are enough left to fill every place.
+            if p.iter().filter(|p| matches!(p, Phase::Waiting | Phase::Opening | Phase::Ready)).count() > 0 {
+                seen.push(p.iter().filter(|p| **p == Phase::Downloading).count());
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        tx.send(seen).unwrap();
+    });
+    d.result.unwrap();
+    r.check(&f);
+    let seen = rx.recv().unwrap();
+    let full = seen.iter().filter(|k| **k >= 3).count();
+    println!("{n} volumes; three or more at once in {full} of {} looks; peak {} MB", seen.len(), d.peak >> 20);
+    assert!(full * 10 > seen.len() * 7, "{seen:?}");
+    // Still not the whole archive: about as many volumes as download at once.
+    assert!(d.peak < 100 << 20, "{}", d.peak);
 }
 
 /// What a file takes on the disk, holes left out.

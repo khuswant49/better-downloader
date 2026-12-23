@@ -5,8 +5,8 @@ A Windows download manager that extracts an archive **while it is downloading**.
 Normally you download `game.zip`, wait, extract it, wait again, and need room for
 both copies. Here each part of the archive is unpacked as soon as it arrives and
 its space on the disk is freed straight after. The files are ready about when the
-download ends, and the archive never takes up more than a small buffer
-(1 GB by default).
+download ends, and only a small piece of the archive is on the disk at a time:
+1 GB by default, or for a split archive as many parts as download at once.
 
 It is built from two open source projects:
 

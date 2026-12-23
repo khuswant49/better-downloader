@@ -206,7 +206,14 @@ struct State {
     open_to: usize,
     /// Chunks on disk or on their way.
     held: u64,
+    /// How far to read ahead of the extractor. At least the configured
+    /// window, and room for as many whole volumes as may download at once:
+    /// with less, large ones would come one by one.
     window: u64,
+    /// The largest volume opened so far.
+    largest: u64,
+    /// The most there is room for on the disk.
+    room: u64,
     fails: u32,
     stop: Option<Stop>,
 }
@@ -319,6 +326,8 @@ impl Feed {
                 open_to: 1,
                 held: 0,
                 window: max_window,
+                largest: 0,
+                room: u64::MAX,
                 fails: 0,
                 stop: None,
             }),
@@ -706,7 +715,15 @@ impl Feed {
     fn fit_window(&self) {
         let free = download::free_space(&self.dir).unwrap_or(u64::MAX) / CHUNK;
         let mut g = self.lock();
-        g.window = self.max_window.min(free / FREE_SHARE + g.held / 2).max(MIN_WINDOW);
+        g.room = free / FREE_SHARE + g.held / 2;
+        self.set_window(&mut g);
+    }
+
+    fn set_window(&self, g: &mut State) {
+        // One more, so that the next can start while the last to arrive is
+        // still being extracted.
+        let side_by_side = if g.vols.len() > 1 { g.largest * (self.files as u64 + 1) } else { 0 };
+        g.window = self.max_window.max(side_by_side).min(g.room).max(MIN_WINDOW);
     }
 
     fn save(&self) {
@@ -1103,6 +1120,10 @@ impl Feed {
         }
         vol.progress.done.store(done, Ordering::Relaxed);
         g.held += held;
+        if n > g.largest {
+            g.largest = n;
+            self.set_window(&mut g);
+        }
         Ok(())
     }
 

@@ -232,7 +232,7 @@
           <h3>Extracting</h3>
           <label class="check"><input type="checkbox" name="extract"><span>Extract archives while they download (ZIP, 7z, RAR, tar and compressed files)</span></label>
           <label class="check"><input type="checkbox" name="deleteParts"><span>Delete each part as soon as it's extracted<small>When this is off, the parts are kept and you're asked at the end whether to delete them.</small></span></label>
-          <label class="field"><span>Disk buffer</span><input type="number" min="64" max="65536" step="64" name="bufferMb"><small>MB of an archive that may wait on disk to be extracted. A larger buffer keeps a fast connection busy when extraction is slower.</small></label>
+          <label class="field"><span>Disk buffer</span><input type="number" min="64" max="65536" step="64" name="bufferMb"><small>MB of an archive that may wait on disk to be extracted. A split archive may use more: there is always room for as many parts as <b>Files at once</b>.</small></label>
         </section>
         <section>
           <h3>Link resolving</h3>
