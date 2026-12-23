@@ -17,7 +17,11 @@ It is built from two open source projects:
 
 ## Use
 
-[Build it](#build), then run `dist\Better Downloader.exe`. Press **Add links**, paste one or more links,
+Download the ZIP from [Releases](https://github.com/khuswant49/better-downloader/releases),
+extract it, and run `Better Downloader.exe` (Windows 10 or 11, 64-bit). It isn't
+signed, so Windows may warn the first time. Or [build it](#build) yourself.
+
+Press **Add links**, paste one or more links,
 and press **Add**. Extracted files go to `Downloads\Better Downloader\<name>\`.
 
 - **Links:** any direct `http(s)` link to a file, plus Google Drive share

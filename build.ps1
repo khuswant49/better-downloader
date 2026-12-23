@@ -7,6 +7,15 @@ $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
 # that OneDrive may be syncing.
 if (-not $env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR = "$env:USERPROFILE\.cargo-target\better-downloader" }
 
+# Runs on a PC without the Visual C++ runtime, and doesn't carry the paths of
+# the PC it was built on (they contain the user's name).
+$flags = @(
+    "-Ctarget-feature=+crt-static",
+    "--remap-path-prefix=$env:USERPROFILE=~",
+    "--remap-path-prefix=$root=better-downloader"
+)
+$env:CARGO_ENCODED_RUSTFLAGS = $flags -join [char]0x1f
+
 Push-Location "$root\src-tauri"
 try {
     # custom-protocol: use the pages built into the program, not a dev server.
